@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/widgets/custom_button.dart';
-import '../../../shared/widgets/custom_text_field.dart';
-
 class LoginForm extends StatefulWidget {
-  final void Function(String email, String password) onSubmit;
+  final Future<void> Function(String email, String password) onSubmit;
   final bool isLoading;
 
-  const LoginForm({super.key, required this.onSubmit, required this.isLoading});
+  const LoginForm({
+    super.key,
+    required this.onSubmit,
+    required this.isLoading,
+  });
 
   @override
   State<LoginForm> createState() => _LoginFormState();
@@ -15,9 +16,10 @@ class LoginForm extends StatefulWidget {
 
 class _LoginFormState extends State<LoginForm> {
   final _formKey = GlobalKey<FormState>();
-
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -26,10 +28,15 @@ class _LoginFormState extends State<LoginForm> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (widget.isLoading || _formKey.currentState?.validate() != true) return;
 
-    widget.onSubmit(_emailController.text.trim(), _passwordController.text);
+    FocusScope.of(context).unfocus();
+
+    await widget.onSubmit(
+      _emailController.text.trim(),
+      _passwordController.text,
+    );
   }
 
   @override
@@ -37,38 +44,66 @@ class _LoginFormState extends State<LoginForm> {
     return Form(
       key: _formKey,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
         children: [
-          CustomTextField(
+          TextFormField(
             controller: _emailController,
-            label: 'Correo electrónico',
             keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
+              labelText: 'Correo electrónico',
+              prefixIcon: Icon(Icons.email_outlined),
+            ),
             validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Ingrese su correo';
+              final email = value?.trim() ?? '';
+
+              if (email.isEmpty) return 'Ingrese su correo';
+
+              if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+                return 'Correo electrónico inválido';
               }
+
               return null;
             },
           ),
-
-          const SizedBox(height: 16),
-
-          CustomTextField(
+          TextFormField(
             controller: _passwordController,
-            label: 'Contraseña',
-            obscureText: true,
+            keyboardType: TextInputType.visiblePassword,
+            textInputAction: TextInputAction.done,
+            obscureText: _obscurePassword,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'Contraseña',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(
+                tooltip: _obscurePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
+                icon: Icon(
+                  _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                ),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              ),
+            ),
             validator: (value) {
               if (value == null || value.isEmpty) {
                 return 'Ingrese su contraseña';
               }
+
               return null;
             },
+            onFieldSubmitted: (_) => _submit(),
           ),
-
-          const SizedBox(height: 24),
-
-          CustomButton(
-            text: widget.isLoading ? 'Iniciando sesión...' : 'Iniciar sesión',
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+            ),
             onPressed: widget.isLoading ? null : _submit,
+            child: Text(
+              widget.isLoading ? 'Iniciando sesión...' : 'Iniciar sesión',
+            ),
           ),
         ],
       ),
